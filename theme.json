@@ -1,0 +1,21 @@
+{
+  "id": "rabbit-hole",
+  "name": "Rabbit Hole",
+  "description": "Tree tabs in Zen's own sidebar: links nest under the page they came from, branches collapse with a count badge, drag sideways to pick the depth. Split views and pinned tabs are tree nodes.",
+  "homepage": "https://github.com/andrader/rabbit-hole",
+  "author": "andrader",
+  "version": "0.1.0",
+  "readme": "README.md",
+  "tags": ["tabs", "tree", "tree tabs", "sidebar", "vertical tabs"],
+  "createdAt": "2026-12-20",
+  "fork": ["zen"],
+  "ai": "yes",
+  "scripts": {
+    "src/rabbit-hole.uc.js": {
+      "name": "Rabbit Hole",
+      "description": "Tree model, rendering and drag & drop. Loads src/rabbit-hole.css itself.",
+      "include": ["chrome://browser/content/browser.xhtml"]
+    }
+  },
+  "supportsUnload": true
+}

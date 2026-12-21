@@ -1,0 +1,170 @@
+/* Rabbit Hole — loaded by rabbit-hole.uc.js (reloads with Ctrl+Alt+Shift+R). */
+
+:root {
+  --rh-indent: 14px; /* Overwritten from INDENT_PX in the script. */
+  --rh-guide-width: 2px;
+  --rh-guide-color: light-dark(rgba(0, 0, 0, 0.14), rgba(255, 255, 255, 0.13));
+  --rh-accent: var(--zen-primary-color);
+}
+
+/* Nodes are tabs or whole split views (Zen's split-view tab group). */
+#tabbrowser-tabs :is(.tabbrowser-tab, tab-group[split-view-group])[rh-hidden] {
+  display: none !important;
+}
+
+/* ── Indent guides ────────────────────────────────────────────────────── */
+/* One line per ancestor level, centred in that level's indent column.
+   They live in the indent margin to the left of the tab, so consecutive tabs
+   of a subtree join into continuous lines. */
+
+:root[zen-sidebar-expanded="true"] :is(.tabbrowser-tab, tab-group[split-view-group])[rh-nested] {
+  position: relative;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: calc(-1 * var(--rh-depth) * var(--rh-indent));
+    width: calc(var(--rh-depth) * var(--rh-indent));
+    background: repeating-linear-gradient(
+      to right,
+      transparent 0 calc((var(--rh-indent) - var(--rh-guide-width)) / 2),
+      var(--rh-guide-color) 0 calc((var(--rh-indent) + var(--rh-guide-width)) / 2),
+      transparent 0 var(--rh-indent)
+    );
+    pointer-events: none;
+  }
+}
+
+/* ── Collapse twisty & hidden-count badge ─────────────────────────────── */
+/* Both sit on top of the favicon, so they take no horizontal space. */
+
+.tabbrowser-tab .rh-twisty,
+.tabbrowser-tab .rh-count {
+  display: none;
+}
+
+:root[zen-sidebar-expanded="true"] .tabbrowser-tab[rh-has-children] {
+  /* Hovering a parent swaps its favicon for the chevron. */
+  &:hover {
+    & .rh-twisty {
+      display: flex;
+    }
+    & :is(.tab-icon-image, .tab-icon-pending, .tab-throbber, .tab-icon-overlay) {
+      opacity: 0 !important;
+    }
+  }
+
+  & .rh-twisty {
+    width: 16px;
+    height: 16px;
+    padding: 2px;
+    box-sizing: border-box;
+    list-style-image: url("chrome://browser/skin/zen-icons/arrow-down.svg");
+    -moz-context-properties: fill, fill-opacity;
+    fill: currentColor;
+    fill-opacity: 0.85;
+    border-radius: 4px;
+    transition: rotate 0.15s ease;
+    cursor: default;
+
+    &:hover {
+      fill-opacity: 1;
+      background-color: color-mix(in srgb, currentColor 15%, transparent);
+    }
+  }
+
+  &[rh-collapsed] {
+    & .rh-twisty {
+      rotate: -90deg;
+    }
+
+    /* Collapsed: keep the favicon, add a count of hidden tabs. */
+    & .rh-count:not([value=""]) {
+      display: flex;
+      align-self: end;
+      justify-self: end;
+      translate: 45% 35%;
+      min-width: 12px;
+      height: 12px;
+      margin: 0;
+      padding: 0 3px;
+      box-sizing: border-box;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      font-size: 8px;
+      font-weight: 700;
+      line-height: 1;
+      color: white;
+      background: color-mix(in srgb, var(--rh-accent) 85%, black);
+      pointer-events: none;
+    }
+    &:hover .rh-count {
+      display: none;
+    }
+  }
+}
+
+/* ── Drag preview ─────────────────────────────────────────────────────── */
+
+/* Our drop line replaces Zen's while a tree slot is active. It starts at
+   the level the tab will land at, with the same look as Zen's line. */
+:root[rh-tree-drop] #zen-drag-indicator {
+  display: none !important;
+}
+
+#rh-drop-line {
+  --rh-line-height: 2px;
+  --rh-line-bg: color-mix(in srgb, var(--rh-accent) 50%, light-dark(rgba(0, 0, 0, 0.85), rgba(255, 255, 255, 0.95)) 50%);
+
+  position: fixed;
+  z-index: 1000;
+  height: var(--rh-line-height);
+  border-radius: 5px;
+  background: var(--rh-line-bg);
+  pointer-events: none;
+  transition: left 0.06s ease-out, width 0.06s ease-out;
+
+  /* The ring at the start marks the level, like Zen's indicator. */
+  &::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: calc(-3 * var(--rh-line-height));
+    width: calc(2 * var(--rh-line-height));
+    height: calc(2 * var(--rh-line-height));
+    border: var(--rh-line-height) solid var(--rh-line-bg);
+    border-radius: 50%;
+    translate: 0 -50%;
+  }
+}
+
+/* A top-level drop has no parent tab, so the space's header lights up. */
+.zen-current-workspace-indicator[rh-drop-parent] {
+  outline: 1.5px solid color-mix(in srgb, var(--rh-accent) 75%, transparent);
+  outline-offset: -1.5px;
+  background-color: color-mix(in srgb, var(--rh-accent) 18%, transparent) !important;
+  border-radius: var(--border-radius-medium, 8px);
+}
+
+/* A split view that will become the parent: outline the whole row. */
+tab-group[split-view-group][rh-drop-parent] > .tab-group-container {
+  outline: 1.5px solid color-mix(in srgb, var(--rh-accent) 75%, transparent) !important;
+  outline-offset: -1.5px !important;
+  background-color: color-mix(in srgb, var(--rh-accent) 18%, transparent) !important;
+}
+
+/* The tab that will become the parent. Unloaded tabs are often faded or
+   desaturated by themes (e.g. "Ghost Tabs"), so bring them back while
+   they're the target, otherwise the highlight turns grey and vanishes. */
+.tabbrowser-tab[rh-drop-parent] {
+  filter: none !important;
+  opacity: 1 !important;
+
+  & .tab-background {
+    outline: 1.5px solid color-mix(in srgb, var(--rh-accent) 75%, transparent);
+    outline-offset: -1.5px;
+    background-color: color-mix(in srgb, var(--rh-accent) 18%, transparent) !important;
+  }
+}
