@@ -447,11 +447,11 @@
   //
   // A slot is a gap between two tree nodes. Valid depths for a node put there
   // run from `minDepth` (shallower would cut `next` off from its parent) to
-  // `maxDepth` (child of `prev`). Collapsed nodes can't be dropped into.
+  // `maxDepth` (child of `prev`). A collapsed node that gets a node this way
+  // expands, so what you moved stays in view.
 
   function depthRange(prev, next) {
-    const prevCollapsed = prev && isCollapsed(prev) && leadTab(prev).hasAttribute(ATTR_HAS_CHILDREN);
-    const maxDepth = prev ? depthOf(prev) + (prevCollapsed ? 0 : 1) : 0;
+    const maxDepth = prev ? depthOf(prev) + 1 : 0;
     const minDepth = next ? Math.min(depthOf(next), maxDepth) : 0;
     return { minDepth, maxDepth };
   }
@@ -489,6 +489,9 @@
     if (!parentStillAbove || parentDepth < minDepth || parentDepth > maxDepth) {
       const newParent = parentAt(prev, minDepth);
       setNodeState(node, ATTR_PARENT, newParent ? nodeId(newParent) : null);
+      if (newParent) {
+        setNodeState(newParent, ATTR_COLLAPSED, null);
+      }
       log("repair", { minDepth, maxDepth });
     }
     carrySubtree(node, subtree);
@@ -974,6 +977,9 @@
     });
     for (const root of roots) {
       setNodeState(root, ATTR_PARENT, slot.parent ? nodeId(slot.parent) : null);
+    }
+    if (slot.parent) {
+      setNodeState(slot.parent, ATTR_COLLAPSED, null);
     }
     scheduleRender();
   }

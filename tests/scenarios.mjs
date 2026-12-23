@@ -326,6 +326,20 @@ console.log("--- tree menu actions ---");
   gBrowser.selectedTab = null;
 }
 
+console.log("--- drag into a collapsed tab ---");
+{
+  tabs.length = 0; groups.length = 0; store.clear(); gBrowser.selectedTab = null;
+  const q = new Tab("q"); tabs.push(q); L.TabOpen({ target: q }); open("q1", q, 1);
+  const s = new Tab("s"); tabs.push(s); L.TabOpen({ target: s });
+  const collapsed = () => console.log("q collapsed:", q.hasAttribute("rh-collapsed"));
+  const realQSA = document.querySelectorAll;
+  document.querySelectorAll = sel => (sel === "zen-workspace" ? [] : realQSA(sel)); // the mock would see the drop highlight as spaces
+  ZT.toggleCollapsed(q); show("setup, q collapsed:");
+  drag("s", 1, 0, null); collapsed();   // straight below q -> stays its sibling
+  drag("s", 1, 14, null); collapsed();  // one indent right -> last child of q, which expands
+  document.querySelectorAll = realQSA;
+}
+
 console.log("--- multi-select drag ---");
 {
   tabs.length = 0; groups.length = 0; store.clear(); gBrowser.selectedTab = null;

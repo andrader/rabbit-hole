@@ -41,7 +41,7 @@ Renders are batched with `requestAnimationFrame` (`scheduleRender`).
 
 A slot is a gap between two nodes `prev` / `next` of a section. Valid depths for something dropped there:
 
-- `maxDepth` = depth(prev) + 1 (child of prev), or depth(prev) if prev is collapsed,
+- `maxDepth` = depth(prev) + 1 (child of prev; a collapsed prev expands when it gets the node),
 - `minDepth` = min(depth(next), maxDepth) — shallower would cut `next` off from its parent.
 
 The parent at depth *d* is prev's ancestor at depth *d − 1* (`parentAt`).
