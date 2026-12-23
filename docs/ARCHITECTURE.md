@@ -18,7 +18,8 @@ How Rabbit Hole works, and which Zen/Firefox internals it depends on. Read this 
 - **State lives on tabs**, as attributes mirrored to SessionStore custom tab values:
   - `rh-id` — stable id per tab,
   - `rh-parent` — the parent's id (any tab id of the parent node),
-  - `rh-collapsed`.
+  - `rh-collapsed`,
+  - `rh-former-parent` — id of the closed tab whose child this was; set on a real close (not a move to another window or a folder join), used by undo-close to put children back. Each child remembers only its last former parent, so undoing nested closes in reverse order (close child C, then its parent A, undo A, undo C) leaves C's child under A.
   All tabs of a split carry the same parent/collapsed values (`syncNodeState`), and a child may point at either tab of a split, so a split keeps its children when one tab leaves.
 - **Saved values win until a tab is claimed.** Firefox hands a restored tab its saved values *after* creating it (after `TabOpen`), and `SSTabRestoring` only fires once its content loads — never, for tabs that stay unloaded. So the mod treats SessionStore as the truth for any tab it hasn't `claim()`ed yet: claiming reads the saved values onto the tab first; only claimed tabs are ever written back. Nothing is claimed before `SessionStore.promiseAllWindowsRestored`, `SSWindowRestored` re-claims a window, and `TabOpen` decides "new vs restored" in a microtask (after Firefox applied any saved values). `SSTabRestoring` never deletes saved values.
 - **Only your actions rewrite the tree.** Move repairs, pin/unpin subtree moves and folder exits run only within 1.5 s of trusted user input (mouse, key, menu command, drop) and after startup; Zen moves/pins tabs on its own during restore, sync and space changes.

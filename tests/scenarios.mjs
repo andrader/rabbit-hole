@@ -223,6 +223,38 @@ console.log("--- restart safety ---");
   show(`undo-close X (saved under A2, while on C3), id=${X.getAttribute("rh-id")}:`);
 }
 {
+  // Closing a parent promotes its children; undoing the close takes back those
+  // still where the close put them (K2 is moved under S3 meanwhile).
+  tabs.length = 0; groups.length = 0; store.clear(); gBrowser.selectedTab = null;
+  const P3 = new Tab("P3"); tabs.push(P3); L.TabOpen({ target: P3 });
+  const K1 = open("K1", P3, 1); open("K1d", K1, 2); const K2 = open("K2", P3, 3);
+  const S3 = new Tab("S3"); tabs.push(S3); L.TabOpen({ target: S3 });
+  gBrowser.selectedTab = S3;
+  show("close-undo setup:");
+  const closeTab = tab => { tab.closing = true; L.TabClose({ target: tab }); tabs.splice(tabs.indexOf(tab), 1); };
+  const undoClose = async (tab, at) => {
+    const back = new Tab(tab.name); tabs.splice(at, 0, back);
+    globalThis.queueMicrotask = f => Promise.resolve().then(f);
+    L.TabOpen({ target: back }); store.set(back, { ...store.get(tab) });
+    await null; await null; globalThis.queueMicrotask = f => f();
+    return back;
+  };
+  closeTab(P3); show("close P3: children move up:");
+  let back = await undoClose(P3, 0); show("undo-close P3: K1(+K1d), K2 back under it:");
+  closeTab(back); show("close P3 again:");
+  userInput(); move(K2, 3); ZT.actions.nest(K2); show("move K2 under S3 meanwhile:");
+  back = await undoClose(back, 0); show("undo-close P3: K1 back, K2 stays under S3:");
+  globalThis.NEWTAB = "end";
+  closeTab(back); await undoClose(back, 0); show("newtab-position=end: close + undo-close P3, K1 back:");
+  globalThis.NEWTAB = undefined;
+  tabs.length = 0; groups.length = 0; store.clear(); gBrowser.selectedTab = null;
+  const P4 = new Tab("P4"); tabs.push(P4); L.TabOpen({ target: P4 });
+  const K4 = open("K4", P4, 1);
+  for (const n of ["S4", "S5"]) { const s = new Tab(n); tabs.push(s); L.TabOpen({ target: s }); }
+  closeTab(P4); userInput(); move(K4, 2); show("close P4, then move K4 (root) to the end:");
+  back = await undoClose(P4, 0); show("undo-close P4: K4 not re-adopted:");
+}
+{
   // Saved values that only become readable after startup (Zen settling a
   // space late): the tab nests once Zen reports its spaces restored.
   tabs.length = 0; groups.length = 0;

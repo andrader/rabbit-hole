@@ -15,7 +15,7 @@ Based on [tworekj/zen-tree-tabs](https://github.com/tworekj/zen-tree-tabs) by Ja
 - **Drag & drop with depth picking** — the drop line shows where the tab lands and at what level; drag sideways to nest deeper or pull out. The future parent is highlighted (or the space header, for a top-level drop). Subtrees move along with their root.
 - **Split views are tree nodes** — a split nests, has children, and drags as one unit. Drag-onto-a-tab splitting still works (hover a tab's middle).
 - **Pinned tabs have their own tree** per space. Pinning/unpinning a tab moves its whole subtree; you can drag between the pinned and normal trees at any depth.
-- **Closing a parent** moves its children up one level.
+- **Closing a parent** moves its children up one level. Undoing the close puts the children back.
 - **Persistent** — the tree survives restarts and "undo close tab" (stored via SessionStore).
 
 Zen's own folders and Essentials are left alone.

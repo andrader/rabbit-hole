@@ -46,12 +46,13 @@
   const ATTR_ID = "rh-id";
   const ATTR_PARENT = "rh-parent";
   const ATTR_COLLAPSED = "rh-collapsed";
+  const ATTR_FORMER_PARENT = "rh-former-parent";
   const ATTR_HAS_CHILDREN = "rh-has-children";
   const ATTR_HIDDEN = "rh-hidden";
   const ATTR_DROP_PARENT = "rh-drop-parent";
   const ATTR_NESTED = "rh-nested";
   const ATTR_INDENTED = "rh-indented"; // We own this element's --zen-folder-indent.
-  const PERSISTED = [ATTR_ID, ATTR_PARENT, ATTR_COLLAPSED];
+  const PERSISTED = [ATTR_ID, ATTR_PARENT, ATTR_COLLAPSED, ATTR_FORMER_PARENT];
 
   const pref = (name, fallback) => Services.prefs.getBoolPref(`rabbit-hole.${name}`, fallback);
   // Read on every call, so flipping the pref takes effect immediately.
@@ -536,19 +537,52 @@
   // A tab is closing (or leaving the tree). If its node lives on (a split
   // with other tabs), children re-link to a remaining tab. Otherwise they
   // move up one level: adopted by its parent (or become roots), keeping
-  // their own subtrees.
+  // their own subtrees. Returns those promoted children (none if the node
+  // lives on) so a real close can remember whose children they were.
   function onTabLeaving(tab) {
     const node = nodeOf(tab);
     const children = childrenOf(node).filter(child => tabsOf(child).some(t =>
       t.getAttribute(ATTR_PARENT) === tab.getAttribute(ATTR_ID)
     ));
     if (!children.length) {
-      return;
+      return [];
     }
     const remaining = tabsOf(node).filter(t => t !== tab && !t.closing);
     const newParentId = remaining.length ? ensureId(remaining[0]) : parentIdOf(node);
     for (const child of children) {
       setNodeState(child, ATTR_PARENT, newParentId);
+    }
+    return remaining.length ? [] : children;
+  }
+
+  // Nodes that were children of the closed tab `id`, still where the close
+  // put them (under its parent `parentId`) and not closing themselves.
+  function formerChildren(id, parentId) {
+    return treeNodes().filter(node =>
+      parentIdOf(node) === parentId &&
+      tabsOf(node).some(t => t.getAttribute(ATTR_FORMER_PARENT) === id && !t.closing)
+    );
+  }
+
+  // "Undo close tab" brought `tab` back: its former children that are still
+  // where the close put them (the run right after it, under its parent) go
+  // back under it. Any other former child just forgets the stale link.
+  function readoptChildren(tab) {
+    const id = tab.getAttribute(ATTR_ID);
+    const candidates = formerChildren(id, tab.getAttribute(ATTR_PARENT));
+    const adopted = [];
+    let index = lastIndex(nodeOf(tab)) + 1;
+    for (let node; (node = candidates.find(n => allTabs().indexOf(tabsOf(n)[0]) === index)); ) {
+      adopted.push(node);
+      index = lastIndex(withSubtree(node).at(-1)) + 1;
+    }
+    for (const node of treeNodes()) {
+      if (tabsOf(node).some(t => t.getAttribute(ATTR_FORMER_PARENT) === id)) {
+        if (adopted.includes(node)) {
+          setNodeState(node, ATTR_PARENT, id);
+        }
+        setNodeState(node, ATTR_FORMER_PARENT, null);
+      }
     }
   }
 
@@ -940,13 +974,10 @@
       }
     }
     log("TabOpen", { opener: !!tab.openerTab, mode });
-    if (!isTreeTab(tab) || !isTreeTab(base) || sectionOf(tab) !== sectionOf(base) || tab === base) {
-      scheduleRender();
-      return;
-    }
+    const placeable = isTreeTab(tab) && isTreeTab(base) && sectionOf(tab) === sectionOf(base) && tab !== base;
     // A tab opened from inside a split relates to the whole split.
-    const baseNode = nodeOf(base);
-    const parentId = mode === "child" ? ensureId(base) : parentIdOf(baseNode);
+    const baseNode = placeable && nodeOf(base);
+    const parentId = placeable && (mode === "child" ? ensureId(base) : parentIdOf(baseNode));
     // Either way it goes right after the base's whole subtree: as its last
     // child, or as the next sibling (directly below the base would cut the
     // base off from its own children). Deferred so Zen's own TabOpen handling
@@ -955,10 +986,11 @@
     queueMicrotask(() => {
       if (savedValue(tab, ATTR_ID)) {
         claim(tab); // A restored tab: its saved place wins over our guess.
+        readoptChildren(tab);
         scheduleRender();
         return;
       }
-      if (restoring.has(tab) || !isTreeTab(tab) || !isTreeTab(base) || splitOf(tab)) {
+      if (!placeable || restoring.has(tab) || splitOf(tab)) {
         scheduleRender();
         return;
       }
@@ -977,7 +1009,14 @@
 
   function on_TabClose(event) {
     if (ready) {
-      onTabLeaving(event.target);
+      const tab = event.target;
+      const { adoptedBy } = event.detail ?? {};
+      const promoted = onTabLeaving(tab);
+      if (!adoptedBy) {
+        for (const child of promoted) {
+          setNodeState(child, ATTR_FORMER_PARENT, tab.getAttribute(ATTR_ID));
+        }
+      }
     }
     scheduleRender();
   }
