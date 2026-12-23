@@ -65,7 +65,11 @@ let line = null; const defaults = { "zen.splitView.enable-drag-over-split": true
 g.gNavToolbox = { appendChild: el => (line = el) };
 g.document = { querySelector: sel => (sel === "zen-split-fake-tab" ? fakeSplit : null), querySelectorAll: () => [...tabs, header].filter(x => x.hasAttribute("rh-drop-parent")), documentElement: { getAttribute: () => "true", setAttribute() {}, removeAttribute() {}, style: { setProperty() {} } },
   createXULElement: () => new El(), createElement: () => ({ style: {}, remove() { line = null; } }),
-  getElementById: id => (id === "rh-drop-line" ? line : id === "tabContextMenu" ? ctxMenu : null) };
+  getElementById: id => (id === "rh-drop-line" ? line : id === "tabContextMenu" ? ctxMenu : id === "zen-toast-container" ? { children: toasts } : null) };
+const toasts = [];
+g.gZenUIManager = { hideToast: id => { const i = toasts.findIndex(t => t._messageId === id); if (i >= 0) toasts.splice(i, 1); },
+  showToast(id, { button }) { this.hideToast(id); const label = { textContent: "", removeAttribute() {} }, btn = { a: {}, setAttribute(k, v) { this.a[k] = v; } };
+    toasts.push({ _messageId: id, label, btn, command: button.command, querySelector: s => (s === "label" ? label : btn), setAttribute() {}, style: { setProperty() {} } }); } };
 g.requestAnimationFrame = f => f();
 g.queueMicrotask = f => f();
 g.setTimeout = f => f();
@@ -78,7 +82,7 @@ g.gBrowser = { get tabs() { return tabs; }, get tabGroups() { return groups; }, 
   unpinTab: t => { if (!t.pinned) return; t.pinned = false; tabs.splice(tabs.indexOf(t), 1); tabs.splice(tabs.filter(x => x.pinned).length, 0, t); L.TabUnpinned({ type: "TabUnpinned", target: t }); },
   moveTabAfter: (t, a) => place(t, () => tabs.indexOf(elTabs(lift(a)).at(-1)) + 1),
   moveTabsAfter: (ts, a) => { for (const t of [...ts].reverse()) g.gBrowser.moveTabAfter(t, a); },
-  removeTabs: ts => { for (const t of ts) { t.closing = true; L.TabClose({ target: t }); tabs.splice(tabs.indexOf(t), 1); } },
+  removeTabs: ts => { for (const t of ts) { t.closing = true; L.TabClose({ target: t, detail: { inMultiselection: true } }); tabs.splice(tabs.indexOf(t), 1); } },
   moveTabsBefore: (ts, b) => { for (const t of ts) place(t, () => tabs.indexOf(elTabs(lift(b))[0])); } };
 
 const named = n => tabs.find(t => t.name === n);
@@ -253,6 +257,32 @@ console.log("--- restart safety ---");
   for (const n of ["S4", "S5"]) { const s = new Tab(n); tabs.push(s); L.TabOpen({ target: s }); }
   closeTab(P4); userInput(); move(K4, 2); show("close P4, then move K4 (root) to the end:");
   back = await undoClose(P4, 0); show("undo-close P4: K4 not re-adopted:");
+}
+console.log("--- close prompt ---");
+{
+  // Only a single, real close offers its children: bulk closes (removeTabs)
+  // and a tab moving to another window don't.
+  const A = ZT.actions;
+  const build = () => {
+    tabs.length = 0; groups.length = 0; store.clear(); gBrowser.selectedTab = null; toasts.length = 0;
+    const p = new Tab("p"); tabs.push(p); L.TabOpen({ target: p });
+    const c1 = open("c1", p, 1); open("c1a", c1, 2); open("c2", p, 3);
+    const s = new Tab("s"); tabs.push(s); L.TabOpen({ target: s });
+    show("setup:");
+    return p;
+  };
+  const toast = () => (toasts[0] ? `"${toasts[0].label.textContent}" [${toasts[0].btn.a.label}]` : "none");
+  let p = build(); userInput();
+  const closeOne = (tab, detail) => { tab.closing = true; L.TabClose({ target: tab, detail }); tabs.splice(tabs.indexOf(tab), 1); };
+  closeOne(p);
+  show("user closes p:"); console.log("toast:", toast());
+  toasts[0].command(); show("click 'Close them': c1(+c1a), c2 closed:"); console.log("toast:", toast());
+  p = build(); userInput(); A.closeTree(p); show("Close Tree on p:"); console.log("toast:", toast());
+  p = build(); userInput(); gBrowser.removeTabs(tabs.slice(0, 4)); show("close p and all its descendants together:"); console.log("toast:", toast());
+  p = build(); userInput(); gBrowser.removeTabs(tabs.filter(t => t.name !== "c2")); show("Close Other Tabs keeps c2:"); console.log("toast:", toast());
+  p = build(); userInput(); closeOne(p, { adoptedBy: {} }); show("p moved to another window:");
+  console.log("toast:", toast(), "former-parent on c1:", named("c1").getAttribute("rh-former-parent"));
+  p = build(); lastInputReset(); closeOne(p); console.log("closed without user input, toast:", toast());
 }
 {
   // Saved values that only become readable after startup (Zen settling a

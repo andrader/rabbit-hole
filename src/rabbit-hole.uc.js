@@ -53,6 +53,7 @@
   const ATTR_NESTED = "rh-nested";
   const ATTR_INDENTED = "rh-indented"; // We own this element's --zen-folder-indent.
   const PERSISTED = [ATTR_ID, ATTR_PARENT, ATTR_COLLAPSED, ATTR_FORMER_PARENT];
+  const TOAST_ID = "rabbit-hole-close-children";
 
   const pref = (name, fallback) => Services.prefs.getBoolPref(`rabbit-hole.${name}`, fallback);
   // Read on every call, so flipping the pref takes effect immediately.
@@ -584,6 +585,39 @@
         setNodeState(node, ATTR_FORMER_PARENT, null);
       }
     }
+    gZenUIManager.hideToast(TOAST_ID);
+  }
+
+  // After the user closes a single tab whose children moved up, offer a Zen
+  // toast to close them too.
+  function offerCloseChildren(id, parentId) {
+    const count = formerChildren(id, parentId).flatMap(withSubtree).flatMap(tabsOf).length;
+    if (!count) {
+      return;
+    }
+    gZenUIManager.showToast(TOAST_ID, {
+      timeout: 6000,
+      button: {
+        id: "rabbit-hole-close-children-button",
+        command: () => {
+          closeNodes(formerChildren(id, parentId).flatMap(withSubtree));
+          gZenUIManager.hideToast(TOAST_ID);
+        },
+      },
+    });
+    const toast = [...document.getElementById("zen-toast-container").children]
+      .find(el => el._messageId === TOAST_ID);
+    const sidebar = bounds(gNavToolbox);
+    const inset = document.documentElement.getAttribute("zen-right-side") === "true"
+      ? window.innerWidth - sidebar.left
+      : sidebar.right;
+    toast.setAttribute("rh-toast", "");
+    toast.style.setProperty("--rh-toast-inset", `${Math.max(inset, 0)}px`);
+    const label = toast.querySelector("label");
+    label.removeAttribute("data-l10n-id");
+    label.removeAttribute("data-l10n-args");
+    label.textContent = `Closed tab had ${count} child ${count === 1 ? "tab" : "tabs"}`;
+    toast.querySelector("#rabbit-hole-close-children-button").setAttribute("label", "Close them");
   }
 
   // ── Dragging ───────────────────────────────────────────────────────────
@@ -1010,11 +1044,14 @@
   function on_TabClose(event) {
     if (ready) {
       const tab = event.target;
-      const { adoptedBy } = event.detail ?? {};
+      const { adoptedBy, inMultiselection } = event.detail ?? {};
       const promoted = onTabLeaving(tab);
       if (!adoptedBy) {
         for (const child of promoted) {
           setNodeState(child, ATTR_FORMER_PARENT, tab.getAttribute(ATTR_ID));
+        }
+        if (promoted.length && !inMultiselection && byUser()) {
+          offerCloseChildren(tab.getAttribute(ATTR_ID), tab.getAttribute(ATTR_PARENT));
         }
       }
     }
@@ -1377,6 +1414,7 @@
 
   function destroy() {
     lifetime.abort();
+    gZenUIManager.hideToast(TOAST_ID);
     drag = null;
     endPreview();
     treeMenu.remove();

@@ -168,3 +168,38 @@ tab-group[split-view-group][rh-drop-parent] > .tab-group-container {
     background-color: color-mix(in srgb, var(--rh-accent) 18%, transparent) !important;
   }
 }
+
+/* The "close its children too?" toast: bottom corner next to the sidebar,
+   with a text button (Zen's toast buttons are icon-only). */
+#zen-toast-container:has(> .zen-toast[rh-toast]) {
+  transform: none !important;
+}
+
+#zen-toast-container > .zen-toast[rh-toast] {
+  position: fixed !important;
+  top: auto !important;
+  bottom: var(--zen-toast-spacing) !important;
+  left: calc(var(--rh-toast-inset) + var(--zen-toast-spacing)) !important;
+  right: auto !important;
+  translate: none !important;
+  transform-origin: bottom center !important;
+
+  :root[zen-right-side="true"] & {
+    left: auto !important;
+    right: calc(var(--rh-toast-inset) + var(--zen-toast-spacing)) !important;
+  }
+
+  & toolbarbutton {
+    width: max-content !important;
+
+    & .toolbarbutton-text {
+      display: block !important;
+      position: relative;
+      z-index: 1;
+    }
+
+    & .toolbarbutton-icon {
+      display: none !important;
+    }
+  }
+}

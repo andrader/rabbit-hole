@@ -19,7 +19,7 @@ How Rabbit Hole works, and which Zen/Firefox internals it depends on. Read this 
   - `rh-id` — stable id per tab,
   - `rh-parent` — the parent's id (any tab id of the parent node),
   - `rh-collapsed`,
-  - `rh-former-parent` — id of the closed tab whose child this was; set on a real close (not a move to another window or a folder join), used by undo-close to put children back. Each child remembers only its last former parent, so undoing nested closes in reverse order (close child C, then its parent A, undo A, undo C) leaves C's child under A.
+  - `rh-former-parent` — id of the closed tab whose child this was; set on a real close (not a move to another window or a folder join), used by undo-close to put children back and by the close-children toast. Each child remembers only its last former parent, so undoing nested closes in reverse order (close child C, then its parent A, undo A, undo C) leaves C's child under A.
   All tabs of a split carry the same parent/collapsed values (`syncNodeState`), and a child may point at either tab of a split, so a split keeps its children when one tab leaves.
 - **Saved values win until a tab is claimed.** Firefox hands a restored tab its saved values *after* creating it (after `TabOpen`), and `SSTabRestoring` only fires once its content loads — never, for tabs that stay unloaded. So the mod treats SessionStore as the truth for any tab it hasn't `claim()`ed yet: claiming reads the saved values onto the tab first; only claimed tabs are ever written back. Nothing is claimed before `SessionStore.promiseAllWindowsRestored`, `SSWindowRestored` re-claims a window, and `TabOpen` decides "new vs restored" in a microtask (after Firefox applied any saved values). `SSTabRestoring` never deletes saved values.
 - **Only your actions rewrite the tree.** Move repairs, pin/unpin subtree moves and folder exits run only within 1.5 s of trusted user input (mouse, key, menu command, drop) and after startup; Zen moves/pins tabs on its own during restore, sync and space changes.
@@ -84,6 +84,7 @@ Checked against Zen 1.22.3b (Firefox 156). On Zen 1.27.1b, loading, link nesting
 | `#zen-drag-indicator`, `zen-split-fake-tab`, `zen-folder` | drag hand-off |
 | `tab._dragData.screenX`, drag type `application/x-moz-tabbrowser-tab` | drag pickup fallback |
 | `.tab-icon-stack` | twisty & badge |
+| `gZenUIManager.showToast(id, { timeout, button: { id, command } })` / `.hideToast(id)`; the toast is an `hbox.zen-toast` (expando `_messageId`, `vbox > label`, the button) built synchronously inside `#zen-toast-container` | "Closed tab had N child tabs / Close them" prompt: labels are Fluent ids only, so we overwrite the label text and set the button's `label` right after `showToast` (Zen 1.27.1b) |
 | Zen's `#tabbrowser-tabs .tabbrowser-tab { display: flex !important }` | the `rh-hidden` rule must outrank it |
 | Sine's `window.addUnloadListener` (when loaded by Sine) | clean unload when the mod is disabled |
 
