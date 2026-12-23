@@ -12,13 +12,25 @@ Based on [tworekj/zen-tree-tabs](https://github.com/tworekj/zen-tree-tabs) by Ja
 - **New tabs (Ctrl+T)** go right below the current tab, as its sibling (configurable: sibling / child / end).
 - **Indentation & guide lines** — uses Zen's native indent (same step as its folders) plus thin per-level lines.
 - **Collapse / expand** — hover a parent's favicon to get a chevron; collapsed parents show a badge with the number of hidden tabs. Selecting a hidden tab (Ctrl+Tab, search…) expands its branch.
-- **Drag & drop with depth picking** — the drop line shows where the tab lands and at what level; drag sideways to nest deeper or pull out. The future parent is highlighted (or the space header, for a top-level drop). Subtrees move along with their root.
+- **Drag & drop with depth picking** — the drop line shows where the tab lands and at what level; drag sideways to nest deeper or pull out. The future parent is highlighted (or the space header, for a top-level drop). Subtrees move along with their root. Nesting into a collapsed tab expands it.
 - **Split views are tree nodes** — a split nests, has children, and drags as one unit. Drag-onto-a-tab splitting still works (hover a tab's middle).
 - **Pinned tabs have their own tree** per space. Pinning/unpinning a tab moves its whole subtree; you can drag between the pinned and normal trees at any depth.
 - **Closing a parent** moves its children up one level, and a toast offers to close them too ("Close them"); closing a whole tree or several tabs at once doesn't ask. Undoing the close puts the children back.
 - **Persistent** — the tree survives restarts and "undo close tab" (stored via SessionStore).
 
 Zen's own folders and Essentials are left alone.
+
+### Closing and reopening a parent
+
+| Close "Trip to Lisbon": its children move up, and you can close them too | Undo the close: they're back under it |
+| --- | --- |
+| <img src="docs/images/close-parent.png" height="360" alt="Hotels and Flights are now top-level tabs; a toast next to the sidebar says Closed tab had 3 child tabs, with a Close them button"> | <img src="docs/images/reopen-parent.png" height="360" alt="Trip to Lisbon is back, with Hotels and Flights nested under it again"> |
+
+### Dropping into a collapsed tab
+
+| Drag "News" below collapsed "Recipes" and move right | Drop: it becomes the last child and "Recipes" expands |
+| --- | --- |
+| <img src="docs/images/drag-into-collapsed.png" height="360" alt="Recipes is highlighted as the future parent, with an indented drop line below it"> | <img src="docs/images/dropped-into-collapsed.png" height="360" alt="Recipes is expanded and News is its last child"> |
 
 ## Install
 
