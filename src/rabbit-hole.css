@@ -84,7 +84,7 @@
       display: flex;
       align-self: end;
       justify-self: end;
-      translate: 45% 35%;
+      translate: calc(45% - var(--toolbarbutton-padding-inner)) 35%;
       min-width: 12px;
       height: 12px;
       margin: 0;
